@@ -45,5 +45,7 @@ export const toEuler = (q: Quat): Euler => {
   }
   const r01 = 2 * (x * y - w * z);
   const r11 = 1 - 2 * (x * x + z * z);
-  return { rx: Math.atan2(-r01, r11), ry, rz: 0 };
+  // At a pole rx and rz are coupled; the recovery sign depends on which pole (sign of r20).
+  const rx = r20 < 0 ? Math.atan2(r01, r11) : Math.atan2(-r01, r11);
+  return { rx, ry, rz: 0 };
 };
