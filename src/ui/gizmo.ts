@@ -1,6 +1,8 @@
 import { mat3FromQuat } from "../math/matrix";
 import type { Quat } from "../math/quaternion";
 
+export const RING_RADIUS = 60;
+
 export interface GizmoState {
   image: HTMLImageElement | null;
   imgW: number;
@@ -46,5 +48,5 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
 
   // Z rotation ring.
   ctx.strokeStyle = "rgba(98,143,255,0.5)"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, L + 14, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, RING_RADIUS, 0, Math.PI * 2); ctx.stroke();
 };

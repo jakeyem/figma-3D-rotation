@@ -1,5 +1,5 @@
-import { applyDrag, DEG_PER_PX } from "./arcball";
-import { drawGizmo, type GizmoState } from "./gizmo";
+import { applyDrag } from "./arcball";
+import { drawGizmo, RING_RADIUS, type GizmoState } from "./gizmo";
 import { parseAngle, formatAngle } from "./fields";
 import { identity, fromAxisAngle, fromEuler, toEuler, multiply, type Quat } from "../math/quaternion";
 import type { UIToMain, MainToUI } from "../shared/messages";
@@ -37,15 +37,13 @@ const setQuat = (q: Quat) => {
 let dragging: "arc" | "z" | null = null;
 let lastX = 0, lastY = 0, lastAngle = 0;
 
-const ringRadius = () => 60; // matches gizmo L+14 in CSS px-ish
-
 canvas.addEventListener("pointerdown", (ev) => {
   canvas.setPointerCapture(ev.pointerId);
   const rect = canvas.getBoundingClientRect();
   const dx = ev.clientX - rect.left - rect.width / 2;
   const dy = ev.clientY - rect.top - rect.height / 2;
   const dist = Math.hypot(dx, dy);
-  if (Math.abs(dist - ringRadius()) < 16) {
+  if (Math.abs(dist - RING_RADIUS) < 16) {
     dragging = "z";
     lastAngle = Math.atan2(dy, dx);
   } else {
@@ -109,7 +107,8 @@ window.onmessage = (event: MessageEvent) => {
     const img = new Image();
     img.onload = () => {
       state.image = img; state.imgW = msg.width; state.imgH = msg.height;
-      setEnabled(true); render();
+      setQuat(identity()); // new node starts at its own baseline; resets fields + renders
+      setEnabled(true);
     };
     img.src = URL.createObjectURL(blob);
   } else if (msg.type === "ERROR") {
