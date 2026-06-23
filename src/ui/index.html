@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8" /><!--CSS--></head>
+<body>
+  <main id="root">
+    <div id="preview"><canvas id="canvas"></canvas></div>
+    <p id="status" class="status hidden">Select a single shape or text layer.</p>
+    <section id="controls">
+      <div class="row">
+        <label><span class="axis-x">X</span> Rotation</label>
+        <input class="pill" id="field-x" value="+0.0°" />
+      </div>
+      <div class="row">
+        <label><span class="axis-y">Y</span> Rotation</label>
+        <input class="pill" id="field-y" value="+0.0°" />
+      </div>
+      <div class="row">
+        <label><span class="axis-z">Z</span> Rotation</label>
+        <input class="pill" id="field-z" value="+0.0°" />
+      </div>
+    </section>
+    <p class="note">Orthographic 3D — editable, no perspective.</p>
+    <hr />
+    <div class="actions">
+      <button id="reset" class="pill btn">Reset</button>
+      <button id="apply" class="pill btn apply">Apply</button>
+    </div>
+  </main>
+  <!--SCRIPT-->
+</body>
+</html>
