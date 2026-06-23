@@ -2,6 +2,9 @@ import { mat3FromQuat } from "../math/matrix";
 import type { Quat } from "../math/quaternion";
 
 export const RING_RADIUS = 60;
+export const ARROW_LEN = 46;
+
+export type Axis = "x" | "y" | "z";
 
 export interface GizmoState {
   image: HTMLImageElement | null;
@@ -9,6 +12,8 @@ export interface GizmoState {
   imgH: number;
   quat: Quat;
   zoom: number; // viewport zoom; 1 = fit
+  activeAxis: Axis | null; // axis currently being dragged
+  hoverAxis: Axis | null; // axis under the pointer (not dragging)
 }
 
 export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
@@ -37,18 +42,29 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
   }
 
   // Axis arrows: project unit axes through R (orthographic: take x,y components).
-  const L = 46 * z;
-  const arrow = (vx: number, vy: number, color: string) => {
+  // The active axis is emphasised; the other two dim while one is being dragged.
+  const L = ARROW_LEN * z;
+  const active = state.activeAxis;
+  const hover = state.hoverAxis;
+  const alphaFor = (axis: Axis) => (active && axis !== active ? 0.2 : 1);
+  const emphasised = (axis: Axis) => axis === active || (!active && axis === hover);
+  const arrow = (axis: Axis, vx: number, vy: number, color: string) => {
     const ex = cx + vx * L, ey = cy + vy * L;
-    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+    ctx.globalAlpha = alphaFor(axis);
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = emphasised(axis) ? 3 : 2;
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, emphasised(axis) ? 5.5 : 4, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
   };
-  arrow(m[0], m[3], "#ff4949");  // X axis -> column 0
-  arrow(m[1], m[4], "#2aff78");  // Y axis -> column 1
-  arrow(m[2], m[5], "#628fff");  // Z axis -> column 2
+  arrow("x", m[0], m[3], "#ff4949");  // X axis -> column 0
+  arrow("y", m[1], m[4], "#2aff78");  // Y axis -> column 1
+  arrow("z", m[2], m[5], "#628fff");  // Z axis -> column 2
 
   // Z rotation ring.
-  ctx.strokeStyle = "rgba(98,143,255,0.5)"; ctx.lineWidth = 2;
+  ctx.globalAlpha = alphaFor("z");
+  ctx.strokeStyle = "rgba(98,143,255,0.5)";
+  ctx.lineWidth = emphasised("z") ? 3 : 2;
   ctx.beginPath(); ctx.arc(cx, cy, RING_RADIUS * z, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
 };

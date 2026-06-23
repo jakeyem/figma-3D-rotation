@@ -13,7 +13,10 @@ edit the layer after rotating.
 
 ## Usage
 Select one shape/text layer, open the plugin, then either:
-- **Tumble** the shape in the preview (drag the body for X/Y, drag the blue ring for Z), or
+- **Tumble** the shape in the preview (drag the empty body for free X/Y), or
+- **Grab an axis** to rotate just that one: the active axis lights up, the other two
+  dim, and a degree readout follows the cursor. Hovering an axis calls out X/Y/Z.
+  (Red = X, green = Y, blue = Z; drag the blue ring for Z.)
 - **Type** precise X/Y/Z angles (−360…360°): click the **#** button (bottom-left) to reveal the fields.
 
 Other controls:

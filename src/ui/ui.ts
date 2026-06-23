@@ -1,7 +1,9 @@
 import { applyDrag } from "./arcball";
-import { drawGizmo, RING_RADIUS, type GizmoState } from "./gizmo";
+import { drawGizmo, type GizmoState, type Axis } from "./gizmo";
+import { hitAxis } from "./handles";
 import { parseAngle, formatAngle } from "./fields";
 import { zoomBy } from "./zoom";
+import { mat3FromQuat } from "../math/matrix";
 import { identity, fromAxisAngle, fromEuler, toEuler, multiply, type Quat } from "../math/quaternion";
 import type { UIToMain, MainToUI } from "../shared/messages";
 
@@ -11,16 +13,21 @@ const status = $("status");
 const fields = $("fields");
 const toggle = $("toggle");
 const handle = $("resize-handle");
+const hint = $("axis-hint");
 const fieldX = $("field-x") as HTMLInputElement;
 const fieldY = $("field-y") as HTMLInputElement;
 const fieldZ = $("field-z") as HTMLInputElement;
 
-const state: GizmoState = { image: null, imgW: 0, imgH: 0, quat: identity(), zoom: 1 };
+const state: GizmoState = {
+  image: null, imgW: 0, imgH: 0, quat: identity(), zoom: 1,
+  activeAxis: null, hoverAxis: null,
+};
 
 const post = (msg: UIToMain) => parent.postMessage({ pluginMessage: msg }, "*");
 
 const rad2deg = (r: number) => (r * 180) / Math.PI;
 const deg2rad = (d: number) => (d * Math.PI) / 180;
+const AXIS_SENS = deg2rad(0.6); // radians of rotation per pixel dragged
 
 const syncFieldsFromQuat = () => {
   const e = toEuler(state.quat);
@@ -37,19 +44,43 @@ const setQuat = (q: Quat) => {
   render();
 };
 
-// --- Arcball drag on canvas body; Z ring drag near the (zoom-scaled) ring. ---
-let dragging: "arc" | "z" | null = null;
+// Pointer position relative to the gizmo (canvas) center, in CSS px.
+const centerOffset = (ev: PointerEvent) => {
+  const rect = canvas.getBoundingClientRect();
+  return { dx: ev.clientX - rect.left - rect.width / 2, dy: ev.clientY - rect.top - rect.height / 2 };
+};
+
+// --- Cursor-following hint: axis letter on hover, degree readout on grab. ---
+const showHint = (ev: PointerEvent, text: string) => {
+  hint.textContent = text;
+  hint.style.left = `${ev.clientX}px`;
+  hint.style.top = `${ev.clientY}px`;
+  hint.classList.remove("hidden");
+};
+const hideHint = () => hint.classList.add("hidden");
+
+const axisAngleText = (axis: Axis): string => {
+  const e = toEuler(state.quat);
+  const deg = rad2deg(axis === "x" ? e.rx : axis === "y" ? e.ry : e.rz);
+  return `${(Math.round(deg * 10) / 10).toFixed(1)}°`;
+};
+
+// --- Rotation interaction: per-axis grab, Z ring, or free arcball tumble. ---
+let dragging: "arc" | "axis" | null = null;
 let lastX = 0, lastY = 0, lastAngle = 0;
 
 canvas.addEventListener("pointerdown", (ev) => {
   canvas.setPointerCapture(ev.pointerId);
-  const rect = canvas.getBoundingClientRect();
-  const dx = ev.clientX - rect.left - rect.width / 2;
-  const dy = ev.clientY - rect.top - rect.height / 2;
-  const dist = Math.hypot(dx, dy);
-  if (Math.abs(dist - RING_RADIUS * state.zoom) < 16) {
-    dragging = "z";
+  const { dx, dy } = centerOffset(ev);
+  const axis = hitAxis(dx, dy, mat3FromQuat(state.quat), state.zoom);
+  if (axis) {
+    dragging = "axis";
+    state.activeAxis = axis;
+    state.hoverAxis = null;
+    lastX = ev.clientX; lastY = ev.clientY;
     lastAngle = Math.atan2(dy, dx);
+    showHint(ev, axisAngleText(axis));
+    render();
   } else {
     dragging = "arc";
     lastX = ev.clientX; lastY = ev.clientY;
@@ -57,24 +88,56 @@ canvas.addEventListener("pointerdown", (ev) => {
 });
 
 canvas.addEventListener("pointermove", (ev) => {
-  if (!dragging) return;
   if (dragging === "arc") {
-    const ddx = ev.clientX - lastX;
-    const ddy = ev.clientY - lastY;
+    const ddx = ev.clientX - lastX, ddy = ev.clientY - lastY;
     lastX = ev.clientX; lastY = ev.clientY;
     setQuat(applyDrag(state.quat, ddx, ddy));
-  } else {
-    const rect = canvas.getBoundingClientRect();
-    const ang = Math.atan2(ev.clientY - rect.top - rect.height / 2, ev.clientX - rect.left - rect.width / 2);
-    const dAng = ang - lastAngle;
-    lastAngle = ang;
-    setQuat(multiply(fromAxisAngle([0, 0, 1], dAng), state.quat));
+    return;
   }
+  if (dragging === "axis") {
+    const axis = state.activeAxis as Axis;
+    if (axis === "z") {
+      const { dx, dy } = centerOffset(ev);
+      const ang = Math.atan2(dy, dx);
+      state.quat = multiply(fromAxisAngle([0, 0, 1], ang - lastAngle), state.quat);
+      lastAngle = ang;
+    } else {
+      const ddx = ev.clientX - lastX, ddy = ev.clientY - lastY;
+      lastX = ev.clientX; lastY = ev.clientY;
+      const delta = (axis === "y" ? ddx : ddy) * AXIS_SENS;
+      const unit: [number, number, number] = axis === "x" ? [1, 0, 0] : [0, 1, 0];
+      state.quat = multiply(fromAxisAngle(unit, delta), state.quat);
+    }
+    syncFieldsFromQuat();
+    showHint(ev, axisAngleText(axis));
+    render();
+    return;
+  }
+  // Not dragging: hover detection for the axis callout.
+  const { dx, dy } = centerOffset(ev);
+  const axis = hitAxis(dx, dy, mat3FromQuat(state.quat), state.zoom);
+  if (axis !== state.hoverAxis) {
+    state.hoverAxis = axis;
+    render();
+  }
+  if (axis) showHint(ev, axis.toUpperCase());
+  else hideHint();
 });
 
-const endDrag = () => { dragging = null; };
+const endDrag = () => {
+  dragging = null;
+  state.activeAxis = null;
+  hideHint();
+  render();
+};
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("pointerleave", () => {
+  if (dragging) return;
+  state.hoverAxis = null;
+  hideHint();
+  render();
+});
 
 // --- Zoom: +/- buttons and wheel/trackpad-pinch (preview only). ---
 const applyZoom = (factor: number) => { state.zoom = zoomBy(state.zoom, factor); render(); };
