@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__73c80a9d-38df-4bbe-bb84-49e9b3f02f6e__get_screenshot",
+      "Read(//private/tmp/**)",
+      "Bash(curl -s -o figma_mock.png \"https://www.figma.com/api/mcp/asset/01106ab6-0917-437b-8662-32e36ea69422\")",
+      "mcp__73c80a9d-38df-4bbe-bb84-49e9b3f02f6e__get_design_context",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
