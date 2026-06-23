@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Barlow", system-ui, sans-serif; }
+#root {
+  background: #212121; color: #fff; border-radius: 30px;
+  padding: 15px 15px 30px; display: flex; flex-direction: column; gap: 30px;
+}
+#preview {
+  background: #454545; border-radius: 15px; height: 277px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#canvas { width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#canvas:active { cursor: grabbing; }
+.status { text-align: center; color: #bbb; }
+.hidden { display: none; }
+#controls { display: flex; flex-direction: column; gap: 15px; }
+.row { display: flex; align-items: center; justify-content: space-between; }
+label { font-size: 18px; }
+.axis-x { color: #ff4949; } .axis-y { color: #2aff78; } .axis-z { color: #628fff; }
+.pill {
+  background: #454545; color: #fff; border: none; border-radius: 49px;
+  font-size: 18px; font-family: inherit;
+}
+input.pill { width: 82px; padding: 10px; text-align: center; }
+.note { color: #888; font-size: 12px; margin: -10px 0 0; }
+hr { border: none; border-top: 1px solid #3a3a3a; width: 100%; margin: 0; }
+.actions { display: flex; gap: 12px; justify-content: flex-end; }
+.btn { width: 120px; padding: 10px; cursor: pointer; }
+.apply { background: #cf77dd; }
