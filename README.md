@@ -1,0 +1,32 @@
+# 3D Rotate — Figma Plugin
+
+Rotate a selected shape or text layer in 3D (X/Y/Z) while keeping it **fully
+editable**. Uses orthographic projection (no perspective) so the result is a real
+affine transform Figma can apply to a live vector — you can still double-click and
+edit the layer after rotating.
+
+## Develop
+- `npm install`
+- `npm run build` — writes `dist/main.js` and `dist/ui.html`
+- `npm test` — runs the math/logic unit tests
+- Figma → Plugins → Development → Import plugin from manifest → pick `manifest.json`
+
+## Usage
+Select one shape/text layer, open the plugin, then either:
+- **Tumble** the shape in the preview (drag the body for X/Y, drag the blue ring for Z), or
+- **Type** X/Y/Z angles (−360…360°) in the fields.
+
+Click **Apply** to commit the rotation to the canvas. **Reset** restores the
+original orientation.
+
+## How it works
+The orientation is a quaternion; the three fields are its Euler decomposition.
+On Apply, the 3D rotation is projected orthographically to a 2×2 linear map
+(`src/math/`), composed about the layer's center, and written to the node's
+`relativeTransform`. The preview uses the exact same 2×2, so it's WYSIWYG.
+
+## Limitations
+- **Orthographic only** — no perspective foreshortening (the cost of staying editable).
+- Edge-on angles (~90° on X/Y) collapse the layer to a thin line — expected.
+- One layer at a time; not designed for layers inside auto-layout frames
+  (Figma ignores translation on auto-layout children).
