@@ -1,0 +1,9 @@
+{
+  "name": "3D Rotate",
+  "id": "figma-3d-rotate",
+  "api": "1.0.0",
+  "main": "dist/main.js",
+  "ui": "dist/ui.html",
+  "editorType": ["figma"],
+  "networkAccess": { "allowedDomains": ["none"] }
+}
