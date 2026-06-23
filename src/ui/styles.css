@@ -1,28 +1,106 @@
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Barlow", system-ui, sans-serif; }
+html, body { height: 100%; margin: 0; }
+body { font-family: "Barlow", system-ui, sans-serif; }
+
 #root {
-  background: #212121; color: #fff; border-radius: 30px;
-  padding: 15px 15px 30px; display: flex; flex-direction: column; gap: 30px;
+  position: relative;
+  width: 100%; height: 100%;
+  background: #454545; color: #fff;
+  overflow: hidden;
+  user-select: none;
 }
-#preview {
-  background: #454545; border-radius: 15px; height: 277px;
-  display: flex; align-items: center; justify-content: center; overflow: hidden;
+
+#canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  touch-action: none; cursor: grab;
 }
-#canvas { width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #canvas:active { cursor: grabbing; }
-.status { text-align: center; color: #bbb; }
-.hidden { display: none; }
-#controls { display: flex; flex-direction: column; gap: 15px; }
-.row { display: flex; align-items: center; justify-content: space-between; }
-label { font-size: 18px; }
-.axis-x { color: #ff4949; } .axis-y { color: #2aff78; } .axis-z { color: #628fff; }
-.pill {
-  background: #454545; color: #fff; border: none; border-radius: 49px;
-  font-size: 18px; font-family: inherit;
+
+.status {
+  position: absolute; inset: 0; margin: 0; padding: 0 24px;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; color: #bbb; font-size: 16px;
+  pointer-events: none;
 }
-input.pill { width: 82px; padding: 10px; text-align: center; }
-.note { color: #888; font-size: 12px; margin: -10px 0 0; }
-hr { border: none; border-top: 1px solid #3a3a3a; width: 100%; margin: 0; }
-.actions { display: flex; gap: 12px; justify-content: flex-end; }
-.btn { width: 120px; padding: 10px; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* Floating shared pill shadow */
+.zoom-pill, .field-row, .round-btn, .actions {
+  box-shadow:
+    0 8px 15px rgba(0, 0, 0, 0.10),
+    0 33px 27px rgba(0, 0, 0, 0.06);
+}
+
+/* Zoom controls (top-right) */
+.zoom-pill {
+  position: absolute; top: 10px; right: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: #676767; border-radius: 79px; padding: 8px 6px;
+}
+.zoom-btn {
+  width: 27px; height: 27px; padding: 0;
+  background: none; border: none; cursor: pointer; color: #fff;
+  font-size: 24px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.zoom-divider { width: 15px; height: 1px; background: rgba(255, 255, 255, 0.4); }
+
+/* Precise-value fields (above the bottom bar) */
+.field-row {
+  position: absolute; left: 10px; bottom: 84px;
+  max-width: calc(100% - 20px);
+  display: inline-flex; gap: 12px;
+  background: #a8a8a8; border-radius: 79px; padding: 12px;
+}
+.field-pill {
+  flex: 0 1 120px; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #454545; border-radius: 49px; padding: 10px;
+}
+.axis-label { color: #a8a8a8; font-size: 18px; flex: none; }
+.field-input {
+  width: 64px; min-width: 0; flex: none;
+  background: none; border: none; outline: none;
+  font-family: inherit; font-size: 18px; text-align: left;
+}
+.axis-x { color: #ff5959; }
+.axis-y { color: #2aff78; }
+.axis-z { color: #86a9ff; }
+
+/* Toggle (#) bottom-left */
+.round-btn {
+  position: absolute; left: 10px; bottom: 10px;
+  width: 66px; height: 66px; padding: 0;
+  border: none; border-radius: 79px; cursor: pointer;
+  background: #676767; color: #fff; font-size: 20px;
+}
+.round-btn.active { background: #a8a8a8; color: #454545; }
+
+/* Reset / Apply (bottom-right) */
+.actions {
+  position: absolute; right: 10px; bottom: 10px;
+  display: flex; gap: 12px; align-items: center;
+  background: #676767; border-radius: 79px; padding: 12px;
+}
+.btn {
+  width: 120px; min-width: 0; padding: 10px;
+  border: none; border-radius: 49px; cursor: pointer;
+  font-family: inherit; font-size: 18px; color: #fff; background: #454545;
+}
 .apply { background: #cf77dd; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Resize grip (bottom-right corner) */
+#resize-handle {
+  position: absolute; right: 0; bottom: 0;
+  width: 16px; height: 16px; cursor: nwse-resize; z-index: 5;
+  background: linear-gradient(
+    135deg,
+    transparent 0 55%,
+    rgba(255, 255, 255, 0.35) 55% 63%,
+    transparent 63% 74%,
+    rgba(255, 255, 255, 0.35) 74% 82%,
+    transparent 82%
+  );
+}

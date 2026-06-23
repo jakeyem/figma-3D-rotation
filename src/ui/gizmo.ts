@@ -8,6 +8,7 @@ export interface GizmoState {
   imgW: number;
   imgH: number;
   quat: Quat;
+  zoom: number; // viewport zoom; 1 = fit
 }
 
 export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
@@ -20,11 +21,12 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
   ctx.clearRect(0, 0, W, H);
 
   const cx = W / 2, cy = H / 2;
+  const z = state.zoom || 1;
   const m = mat3FromQuat(state.quat); // row-major 3x3
 
   // Draw the layer image with the orthographic 2x2 about the canvas center.
   if (state.image && state.imgW && state.imgH) {
-    const scale = Math.min((W * 0.7) / state.imgW, (H * 0.7) / state.imgH);
+    const scale = Math.min((W * 0.7) / state.imgW, (H * 0.7) / state.imgH) * z;
     ctx.save();
     ctx.translate(cx, cy);
     // a=m[0] c=m[1] b=m[3] d=m[4]
@@ -35,7 +37,7 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
   }
 
   // Axis arrows: project unit axes through R (orthographic: take x,y components).
-  const L = 46;
+  const L = 46 * z;
   const arrow = (vx: number, vy: number, color: string) => {
     const ex = cx + vx * L, ey = cy + vy * L;
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
@@ -48,5 +50,5 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
 
   // Z rotation ring.
   ctx.strokeStyle = "rgba(98,143,255,0.5)"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, RING_RADIUS, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, RING_RADIUS * z, 0, Math.PI * 2); ctx.stroke();
 };

@@ -6,7 +6,7 @@ const SUPPORTED = new Set([
   "TEXT", "FRAME", "GROUP", "COMPONENT", "INSTANCE", "BOOLEAN_OPERATION",
 ]);
 
-figma.showUI(__html__, { width: 374, height: 560 });
+figma.showUI(__html__, { width: 460, height: 520 });
 
 const post = (msg: MainToUI) => figma.ui.postMessage(msg);
 
@@ -57,6 +57,8 @@ figma.ui.onmessage = async (msg: UIToMain) => {
       node.relativeTransform = baseline.transform as unknown as Transform;
     }
     post({ type: "APPLIED" });
+  } else if (msg.type === "RESIZE") {
+    figma.ui.resize(msg.width, msg.height);
   }
 };
 

@@ -4,7 +4,8 @@ import type { Quat } from "../math/quaternion";
 export type UIToMain =
   | { type: "REQUEST_SELECTION" }
   | { type: "APPLY"; quat: Quat }
-  | { type: "RESET" };
+  | { type: "RESET" }
+  | { type: "RESIZE"; width: number; height: number };
 
 // main -> UI
 export type MainToUI =
