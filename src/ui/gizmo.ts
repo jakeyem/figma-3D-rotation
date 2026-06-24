@@ -98,21 +98,45 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
   const emphasised = (axis: Axis) => axis === active || (!active && axis === hover);
   const arrow = (axis: Axis, vx: number, vy: number, color: string) => {
     const ex = cx + vx * L, ey = cy + vy * L;
+    const big = emphasised(axis);
+    const len = Math.hypot(ex - cx, ey - cy);
     ctx.globalAlpha = alphaFor(axis);
     ctx.strokeStyle = color; ctx.fillStyle = color;
-    ctx.lineWidth = emphasised(axis) ? 3 : 2;
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.beginPath(); ctx.arc(ex, ey, emphasised(axis) ? 5.5 : 4, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = big ? 3 : 2;
+    if (len < 1) {
+      // Axis points (nearly) straight at the viewer — show a dot instead.
+      ctx.beginPath(); ctx.arc(cx, cy, big ? 5 : 4, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const ux = (ex - cx) / len, uy = (ey - cy) / len; // unit direction
+      const head = big ? 11 : 9, halfW = big ? 5 : 4;
+      const bx = ex - ux * head, by = ey - uy * head; // base of arrowhead
+      const px = -uy, py = ux; // perpendicular
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(bx + px * halfW, by + py * halfW);
+      ctx.lineTo(bx - px * halfW, by - py * halfW);
+      ctx.closePath(); ctx.fill();
+    }
     ctx.globalAlpha = 1;
   };
   arrow("x", m[0], m[3], AXIS_COLORS.x);  // X axis -> column 0
   arrow("y", m[1], m[4], AXIS_COLORS.y);  // Y axis -> column 1
   arrow("z", m[2], m[5], AXIS_COLORS.z);  // Z axis -> column 2
 
-  // Z rotation ring.
+  // Z rotation ring, with a directional arrowhead at the top (clockwise).
+  const ringR = RING_RADIUS * z;
   ctx.globalAlpha = alphaFor("z");
   ctx.strokeStyle = "rgba(134,169,255,0.5)";
   ctx.lineWidth = emphasised("z") ? 3 : 2;
-  ctx.beginPath(); ctx.arc(cx, cy, RING_RADIUS * z, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, Math.PI * 2); ctx.stroke();
+  // tangential arrowhead at the top pointing clockwise (to the right)
+  const tx = cx, ty = cy - ringR, hh = emphasised("z") ? 6 : 5;
+  ctx.fillStyle = AXIS_COLORS.z;
+  ctx.beginPath();
+  ctx.moveTo(tx + hh + 2, ty);
+  ctx.lineTo(tx - 2, ty - hh);
+  ctx.lineTo(tx - 2, ty + hh);
+  ctx.closePath(); ctx.fill();
   ctx.globalAlpha = 1;
 };
