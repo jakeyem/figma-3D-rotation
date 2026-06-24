@@ -1,5 +1,23 @@
 import type { UIToMain, MainToUI } from "./shared/messages";
 import { mat3FromQuat, linear2x2, affineAroundCenter, type Affine } from "./math/matrix";
+import { identity, type Quat } from "./math/quaternion";
+
+const ROTATION_KEY = "rotation";
+
+// Read the rotation this plugin last applied to a node (identity if none/invalid).
+const readRotation = (node: SceneNode): Quat => {
+  const raw = node.getPluginData(ROTATION_KEY);
+  if (!raw) return identity();
+  try {
+    const p = JSON.parse(raw);
+    if (Array.isArray(p) && p.length === 4 && p.every((n) => typeof n === "number")) {
+      return p as Quat;
+    }
+  } catch {
+    // fall through
+  }
+  return identity();
+};
 
 const SUPPORTED = new Set([
   "RECTANGLE", "ELLIPSE", "POLYGON", "STAR", "VECTOR", "LINE",
@@ -35,7 +53,7 @@ const sendSelection = async () => {
     node.setPluginData("baseline", JSON.stringify(baseline));
   }
   const bytes = await node.exportAsync({ format: "PNG", constraint: { type: "SCALE", value: 2 } });
-  post({ type: "SELECTION", width: node.width, height: node.height, imageBytes: bytes });
+  post({ type: "SELECTION", width: node.width, height: node.height, imageBytes: bytes, quat: readRotation(node) });
 };
 
 figma.ui.onmessage = async (msg: UIToMain) => {
@@ -50,11 +68,13 @@ figma.ui.onmessage = async (msg: UIToMain) => {
     const m = linear2x2(mat3FromQuat(msg.quat));
     const next = affineAroundCenter(m, baseline.transform, baseline.width, baseline.height);
     node.relativeTransform = next as unknown as Transform;
+    node.setPluginData(ROTATION_KEY, JSON.stringify(msg.quat)); // remember it
     post({ type: "APPLIED" });
   } else if (msg.type === "RESET") {
     const node = getSingleSupported();
     if (node && baseline) {
       node.relativeTransform = baseline.transform as unknown as Transform;
+      node.setPluginData(ROTATION_KEY, JSON.stringify(identity()));
     }
     post({ type: "APPLIED" });
   } else if (msg.type === "RESIZE") {

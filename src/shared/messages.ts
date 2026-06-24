@@ -14,6 +14,7 @@ export type MainToUI =
       width: number;
       height: number;
       imageBytes: Uint8Array; // PNG
+      quat: Quat; // remembered rotation for this node (identity if never rotated)
     }
   | { type: "APPLIED" }
   | { type: "ERROR"; message: string };
