@@ -26,6 +26,11 @@ Other controls:
 Click **Apply** to commit the rotation to the canvas. **Reset** restores the
 original orientation.
 
+The applied rotation is **remembered per layer** (stored in the layer's plugin
+data, so it survives closing the file): re-select the layer later and the fields
+and gizmo show its current X/Y/Z rotation. Note this tracks rotations made *through
+the plugin* — transforming the layer manually in Figma won't update the stored value.
+
 ## How it works
 The orientation is a quaternion; the three fields are its Euler decomposition.
 On Apply, the 3D rotation is projected orthographically to a 2×2 linear map

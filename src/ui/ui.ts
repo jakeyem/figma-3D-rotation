@@ -212,7 +212,7 @@ window.onmessage = (event: MessageEvent) => {
     const img = new Image();
     img.onload = () => {
       state.image = img; state.imgW = msg.width; state.imgH = msg.height;
-      setQuat(identity()); // new node starts at its own baseline; resets fields + renders
+      setQuat(msg.quat); // restore this node's remembered rotation (identity if none)
       setEnabled(true);
     };
     img.src = URL.createObjectURL(blob);
