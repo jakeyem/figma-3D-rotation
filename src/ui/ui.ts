@@ -1,5 +1,5 @@
 import { applyDrag } from "./arcball";
-import { drawGizmo, type GizmoState, type Axis } from "./gizmo";
+import { drawGizmo, AXIS_COLORS, type GizmoState, type Axis } from "./gizmo";
 import { hitAxis } from "./handles";
 import { parseAngle, formatAngle } from "./fields";
 import { zoomBy } from "./zoom";
@@ -13,7 +13,10 @@ const status = $("status");
 const fields = $("fields");
 const toggle = $("toggle");
 const handle = $("resize-handle");
-const hint = $("axis-hint");
+const zoomPill = $("zoom");
+const axisPill = $("axis-pill");
+const axisPillLetter = $("axis-pill-letter");
+const axisPillDeg = $("axis-pill-deg");
 const anchorBtn = $("anchor-btn");
 const anchorGrid = $("anchor-grid");
 const fieldX = $("field-x") as HTMLInputElement;
@@ -100,19 +103,24 @@ const setAnchorFromPointer = (ev: PointerEvent) => {
   updateGridActive();
 };
 
-// --- Cursor-following hint: axis letter on hover, degree readout on grab. ---
-const showHint = (ev: PointerEvent, text: string) => {
-  hint.textContent = text;
-  hint.style.left = `${ev.clientX}px`;
-  hint.style.top = `${ev.clientY}px`;
-  hint.classList.remove("hidden");
-};
-const hideHint = () => hint.classList.add("hidden");
-
+// --- Axis readout pill (top-right): axis letter + degree, colored per axis.
+// Shown while hovering or dragging an axis; the zoom pill hides while it's up. ---
 const axisAngleText = (axis: Axis): string => {
   const e = toEuler(state.quat);
   const deg = rad2deg(axis === "x" ? e.rx : axis === "y" ? e.ry : e.rz);
   return `${(Math.round(deg * 10) / 10).toFixed(1)}°`;
+};
+
+const showAxisPill = (axis: Axis) => {
+  axisPillLetter.textContent = axis.toUpperCase();
+  axisPillDeg.textContent = axisAngleText(axis);
+  axisPill.style.background = AXIS_COLORS[axis];
+  axisPill.classList.remove("hidden");
+  zoomPill.classList.add("hidden");
+};
+const hideAxisPill = () => {
+  axisPill.classList.add("hidden");
+  zoomPill.classList.remove("hidden");
 };
 
 // --- Rotation interaction: per-axis grab, Z ring, or free arcball tumble. ---
@@ -134,7 +142,7 @@ canvas.addEventListener("pointerdown", (ev) => {
     state.hoverAxis = null;
     lastX = ev.clientX; lastY = ev.clientY;
     lastAngle = Math.atan2(dy, dx);
-    showHint(ev, axisAngleText(axis));
+    showAxisPill(axis);
     render();
   } else {
     dragging = "arc";
@@ -169,7 +177,7 @@ canvas.addEventListener("pointermove", (ev) => {
       state.quat = multiply(fromAxisAngle(unit, delta), state.quat);
     }
     syncFieldsFromQuat();
-    showHint(ev, axisAngleText(axis));
+    showAxisPill(axis);
     render();
     return;
   }
@@ -180,14 +188,14 @@ canvas.addEventListener("pointermove", (ev) => {
     state.hoverAxis = axis;
     render();
   }
-  if (axis) showHint(ev, axis.toUpperCase());
-  else hideHint();
+  if (axis) showAxisPill(axis);
+  else hideAxisPill();
 });
 
 const endDrag = () => {
   dragging = null;
   state.activeAxis = null;
-  hideHint();
+  hideAxisPill();
   render();
 };
 canvas.addEventListener("pointerup", endDrag);
@@ -195,7 +203,7 @@ canvas.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("pointerleave", () => {
   if (dragging) return;
   state.hoverAxis = null;
-  hideHint();
+  hideAxisPill();
   render();
 });
 
@@ -221,7 +229,7 @@ anchorBtn.addEventListener("click", () => {
   anchorGrid.classList.toggle("hidden", !state.editingAnchor);
   state.activeAxis = null;
   state.hoverAxis = null;
-  hideHint();
+  hideAxisPill();
   updateGridActive();
   render();
 });

@@ -6,6 +6,12 @@ export const ARROW_LEN = 46;
 
 export type Axis = "x" | "y" | "z";
 
+export const AXIS_COLORS: Record<Axis, string> = {
+  x: "#ff5959",
+  y: "#2aff78",
+  z: "#86a9ff",
+};
+
 export interface GizmoState {
   image: HTMLImageElement | null;
   imgW: number;
@@ -99,13 +105,13 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
     ctx.beginPath(); ctx.arc(ex, ey, emphasised(axis) ? 5.5 : 4, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
   };
-  arrow("x", m[0], m[3], "#ff4949");  // X axis -> column 0
-  arrow("y", m[1], m[4], "#2aff78");  // Y axis -> column 1
-  arrow("z", m[2], m[5], "#628fff");  // Z axis -> column 2
+  arrow("x", m[0], m[3], AXIS_COLORS.x);  // X axis -> column 0
+  arrow("y", m[1], m[4], AXIS_COLORS.y);  // Y axis -> column 1
+  arrow("z", m[2], m[5], AXIS_COLORS.z);  // Z axis -> column 2
 
   // Z rotation ring.
   ctx.globalAlpha = alphaFor("z");
-  ctx.strokeStyle = "rgba(98,143,255,0.5)";
+  ctx.strokeStyle = "rgba(134,169,255,0.5)";
   ctx.lineWidth = emphasised("z") ? 3 : 2;
   ctx.beginPath(); ctx.arc(cx, cy, RING_RADIUS * z, 0, Math.PI * 2); ctx.stroke();
   ctx.globalAlpha = 1;

@@ -26,7 +26,7 @@ body { font-family: "Barlow", system-ui, sans-serif; }
 .hidden { display: none !important; }
 
 /* Floating shared pill shadow (refined multi-layer) */
-.zoom-pill, .field-row, .bottom-left .round-btn, .actions {
+.zoom-pill, .field-row, .bottom-left .round-btn, .actions, .axis-pill {
   box-shadow:
     0 3px 6px rgba(0, 0, 0, 0.10),
     0 12px 12px rgba(0, 0, 0, 0.09),
@@ -112,15 +112,14 @@ body { font-family: "Barlow", system-ui, sans-serif; }
 .apply { background: #cf77dd; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
-/* Axis callout / degree readout that follows the cursor */
-.axis-hint {
-  position: absolute; z-index: 6;
-  transform: translate(-50%, 16px);
-  padding: 4px 10px; border-radius: 6px;
-  background: #e8e3d8; color: #333;
-  font-size: 14px; font-variant-numeric: tabular-nums;
-  pointer-events: none; white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+/* Axis readout pill (top-right) shown while hovering/dragging an axis.
+   Background color is set per-axis in JS to match the axis. */
+.axis-pill {
+  position: absolute; top: 10px; right: 10px; z-index: 7;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 49px;
+  color: #fff; font-size: 12px; white-space: nowrap;
+  font-variant-numeric: tabular-nums; pointer-events: none;
 }
 
 /* Resize grip (bottom-right corner) */
