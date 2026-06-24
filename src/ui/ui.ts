@@ -14,6 +14,7 @@ const fields = $("fields");
 const toggle = $("toggle");
 const handle = $("resize-handle");
 const hint = $("axis-hint");
+const anchorBtn = $("anchor-btn");
 const fieldX = $("field-x") as HTMLInputElement;
 const fieldY = $("field-y") as HTMLInputElement;
 const fieldZ = $("field-z") as HTMLInputElement;
@@ -21,6 +22,7 @@ const fieldZ = $("field-z") as HTMLInputElement;
 const state: GizmoState = {
   image: null, imgW: 0, imgH: 0, quat: identity(), zoom: 1,
   activeAxis: null, hoverAxis: null,
+  anchor: { x: 0.5, y: 0.5 }, editingAnchor: false,
 };
 
 const post = (msg: UIToMain) => parent.postMessage({ pluginMessage: msg }, "*");
@@ -50,6 +52,20 @@ const centerOffset = (ev: PointerEvent) => {
   return { dx: ev.clientX - rect.left - rect.width / 2, dy: ev.clientY - rect.top - rect.height / 2 };
 };
 
+// Map a pointer position to a normalized anchor on the flat, centered shape.
+const setAnchorFromPointer = (ev: PointerEvent) => {
+  if (!state.image || !state.imgW || !state.imgH) return;
+  const rect = canvas.getBoundingClientRect();
+  const scale = Math.min((rect.width * 0.7) / state.imgW, (rect.height * 0.7) / state.imgH) * state.zoom;
+  const { dx, dy } = centerOffset(ev);
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  state.anchor = {
+    x: clamp(0.5 + dx / (state.imgW * scale)),
+    y: clamp(0.5 + dy / (state.imgH * scale)),
+  };
+  render();
+};
+
 // --- Cursor-following hint: axis letter on hover, degree readout on grab. ---
 const showHint = (ev: PointerEvent, text: string) => {
   hint.textContent = text;
@@ -66,11 +82,16 @@ const axisAngleText = (axis: Axis): string => {
 };
 
 // --- Rotation interaction: per-axis grab, Z ring, or free arcball tumble. ---
-let dragging: "arc" | "axis" | null = null;
+let dragging: "arc" | "axis" | "anchor" | null = null;
 let lastX = 0, lastY = 0, lastAngle = 0;
 
 canvas.addEventListener("pointerdown", (ev) => {
   canvas.setPointerCapture(ev.pointerId);
+  if (state.editingAnchor) {
+    dragging = "anchor";
+    setAnchorFromPointer(ev);
+    return;
+  }
   const { dx, dy } = centerOffset(ev);
   const axis = hitAxis(dx, dy, mat3FromQuat(state.quat), state.zoom);
   if (axis) {
@@ -88,6 +109,11 @@ canvas.addEventListener("pointerdown", (ev) => {
 });
 
 canvas.addEventListener("pointermove", (ev) => {
+  if (dragging === "anchor") {
+    setAnchorFromPointer(ev);
+    return;
+  }
+  if (state.editingAnchor) return; // no hover/rotation while placing the anchor
   if (dragging === "arc") {
     const ddx = ev.clientX - lastX, ddy = ev.clientY - lastY;
     lastX = ev.clientX; lastY = ev.clientY;
@@ -154,6 +180,16 @@ toggle.addEventListener("click", () => {
   toggle.classList.toggle("active", !hidden);
 });
 
+// --- Anchor button: toggle anchor-placement mode. ---
+anchorBtn.addEventListener("click", () => {
+  state.editingAnchor = !state.editingAnchor;
+  anchorBtn.classList.toggle("active", state.editingAnchor);
+  state.activeAxis = null;
+  state.hoverAxis = null;
+  hideHint();
+  render();
+});
+
 // --- Fields: rebuild quat from the three Euler values on commit. ---
 const commitFields = () => {
   const x = parseAngle(fieldX.value);
@@ -168,7 +204,7 @@ for (const f of [fieldX, fieldY, fieldZ]) {
 }
 
 // --- Buttons ---
-$("apply").addEventListener("click", () => post({ type: "APPLY", quat: state.quat }));
+$("apply").addEventListener("click", () => post({ type: "APPLY", quat: state.quat, anchor: state.anchor }));
 $("reset").addEventListener("click", () => {
   setQuat(identity());
   post({ type: "RESET" });
@@ -212,6 +248,7 @@ window.onmessage = (event: MessageEvent) => {
     const img = new Image();
     img.onload = () => {
       state.image = img; state.imgW = msg.width; state.imgH = msg.height;
+      state.anchor = msg.anchor; // restore this node's remembered anchor
       setQuat(msg.quat); // restore this node's remembered rotation (identity if none)
       setEnabled(true);
     };

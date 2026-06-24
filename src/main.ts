@@ -1,8 +1,9 @@
-import type { UIToMain, MainToUI } from "./shared/messages";
-import { mat3FromQuat, linear2x2, affineAroundCenter, type Affine } from "./math/matrix";
+import type { UIToMain, MainToUI, Anchor } from "./shared/messages";
+import { mat3FromQuat, linear2x2, affineAroundPivot, type Affine } from "./math/matrix";
 import { identity, type Quat } from "./math/quaternion";
 
 const ROTATION_KEY = "rotation";
+const ANCHOR_KEY = "anchor";
 
 // Read the rotation this plugin last applied to a node (identity if none/invalid).
 const readRotation = (node: SceneNode): Quat => {
@@ -17,6 +18,20 @@ const readRotation = (node: SceneNode): Quat => {
     // fall through
   }
   return identity();
+};
+
+// Read the remembered anchor (defaults to the exact center).
+const readAnchor = (node: SceneNode): Anchor => {
+  const raw = node.getPluginData(ANCHOR_KEY);
+  if (raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (p && typeof p.x === "number" && typeof p.y === "number") return { x: p.x, y: p.y };
+    } catch {
+      // fall through
+    }
+  }
+  return { x: 0.5, y: 0.5 };
 };
 
 const SUPPORTED = new Set([
@@ -53,7 +68,14 @@ const sendSelection = async () => {
     node.setPluginData("baseline", JSON.stringify(baseline));
   }
   const bytes = await node.exportAsync({ format: "PNG", constraint: { type: "SCALE", value: 2 } });
-  post({ type: "SELECTION", width: node.width, height: node.height, imageBytes: bytes, quat: readRotation(node) });
+  post({
+    type: "SELECTION",
+    width: node.width,
+    height: node.height,
+    imageBytes: bytes,
+    quat: readRotation(node),
+    anchor: readAnchor(node),
+  });
 };
 
 figma.ui.onmessage = async (msg: UIToMain) => {
@@ -66,11 +88,15 @@ figma.ui.onmessage = async (msg: UIToMain) => {
       return;
     }
     const m = linear2x2(mat3FromQuat(msg.quat));
-    const next = affineAroundCenter(m, baseline.transform, baseline.width, baseline.height);
+    const pivotX = msg.anchor.x * baseline.width;
+    const pivotY = msg.anchor.y * baseline.height;
+    const next = affineAroundPivot(m, baseline.transform, pivotX, pivotY);
     node.relativeTransform = next as unknown as Transform;
-    node.setPluginData(ROTATION_KEY, JSON.stringify(msg.quat)); // remember it
+    node.setPluginData(ROTATION_KEY, JSON.stringify(msg.quat)); // remember rotation
+    node.setPluginData(ANCHOR_KEY, JSON.stringify(msg.anchor)); // remember anchor
     post({ type: "APPLIED" });
   } else if (msg.type === "RESET") {
+    // Reset clears rotation only; the custom anchor is preserved.
     const node = getSingleSupported();
     if (node && baseline) {
       node.relativeTransform = baseline.transform as unknown as Transform;

@@ -14,7 +14,25 @@ export interface GizmoState {
   zoom: number; // viewport zoom; 1 = fit
   activeAxis: Axis | null; // axis currently being dragged
   hoverAxis: Axis | null; // axis under the pointer (not dragging)
+  anchor: { x: number; y: number }; // rotation pivot, normalized (0.5,0.5 = center)
+  editingAnchor: boolean; // anchor-placement mode
 }
+
+// Fit scale that makes the image occupy ~70% of the viewport.
+const fitScale = (W: number, H: number, imgW: number, imgH: number) =>
+  Math.min((W * 0.7) / imgW, (H * 0.7) / imgH);
+
+const drawCrosshair = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
+  ctx.save();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y);
+  ctx.moveTo(x, y - 13); ctx.lineTo(x, y + 13);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(103,103,103,0.9)";
+  ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+};
 
 export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
   const ctx = canvas.getContext("2d");
@@ -28,16 +46,33 @@ export const drawGizmo = (canvas: HTMLCanvasElement, state: GizmoState) => {
   const cx = W / 2, cy = H / 2;
   const z = state.zoom || 1;
   const m = mat3FromQuat(state.quat); // row-major 3x3
+  const ax = state.anchor?.x ?? 0.5, ay = state.anchor?.y ?? 0.5;
+  const hasImage = !!(state.image && state.imgW && state.imgH);
+  const scale = hasImage ? fitScale(W, H, state.imgW, state.imgH) * z : z;
 
-  // Draw the layer image with the orthographic 2x2 about the canvas center.
-  if (state.image && state.imgW && state.imgH) {
-    const scale = Math.min((W * 0.7) / state.imgW, (H * 0.7) / state.imgH) * z;
+  // Anchor-edit mode: show the shape flat & centered with a draggable crosshair.
+  if (state.editingAnchor) {
+    if (hasImage) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.drawImage(state.image!, -state.imgW / 2, -state.imgH / 2, state.imgW, state.imgH);
+      ctx.restore();
+      const hx = cx + (ax - 0.5) * state.imgW * scale;
+      const hy = cy + (ay - 0.5) * state.imgH * scale;
+      drawCrosshair(ctx, hx, hy);
+    }
+    return;
+  }
+
+  // Normal mode: rotate about the anchor, pinned at the canvas center.
+  if (hasImage) {
     ctx.save();
     ctx.translate(cx, cy);
     // a=m[0] c=m[1] b=m[3] d=m[4]
     ctx.transform(m[0], m[3], m[1], m[4], 0, 0);
     ctx.scale(scale, scale);
-    ctx.drawImage(state.image, -state.imgW / 2, -state.imgH / 2, state.imgW, state.imgH);
+    ctx.drawImage(state.image!, -ax * state.imgW, -ay * state.imgH, state.imgW, state.imgH);
     ctx.restore();
   }
 

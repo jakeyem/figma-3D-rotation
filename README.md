@@ -22,6 +22,10 @@ Select one shape/text layer, open the plugin, then either:
 Other controls:
 - **Zoom** the preview with the **+ / −** buttons (top-right) or the mouse wheel / trackpad pinch.
 - **Resize** the window by dragging the grip in the bottom-right corner.
+- **Anchor point** — click the crosshair button (bottom-left, next to **#**) to enter
+  anchor-placement mode: the shape shows flat and you drag a crosshair to set the
+  pivot that rotation happens around. Defaults to the exact center; remembered per
+  layer. (Reset clears rotation but keeps the custom anchor.)
 
 Click **Apply** to commit the rotation to the canvas. **Reset** restores the
 original orientation.

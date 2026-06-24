@@ -25,55 +25,61 @@ body { font-family: "Barlow", system-ui, sans-serif; }
 }
 .hidden { display: none !important; }
 
-/* Floating shared pill shadow */
-.zoom-pill, .field-row, .round-btn, .actions {
+/* Floating shared pill shadow (refined multi-layer) */
+.zoom-pill, .field-row, .bottom-left .round-btn, .actions {
   box-shadow:
-    0 8px 15px rgba(0, 0, 0, 0.10),
-    0 33px 27px rgba(0, 0, 0, 0.06);
+    0 3px 6px rgba(0, 0, 0, 0.10),
+    0 12px 12px rgba(0, 0, 0, 0.09),
+    0 26px 16px rgba(0, 0, 0, 0.05),
+    0 47px 19px rgba(0, 0, 0, 0.01);
 }
 
 /* Zoom controls (top-right) */
 .zoom-pill {
   position: absolute; top: 10px; right: 10px;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  background: #676767; border-radius: 79px; padding: 8px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: #676767; border-radius: 79px; padding: 7px 5px;
 }
 .zoom-btn {
-  width: 27px; height: 27px; padding: 0;
+  width: 22px; height: 22px; padding: 0;
   background: none; border: none; cursor: pointer; color: #fff;
-  font-size: 24px; line-height: 1;
+  font-size: 18px; line-height: 1;
   display: flex; align-items: center; justify-content: center;
 }
-.zoom-divider { width: 15px; height: 1px; background: rgba(255, 255, 255, 0.4); }
+.zoom-divider { width: 13px; height: 1px; background: rgba(255, 255, 255, 0.4); }
 
 /* Precise-value fields (above the bottom bar) */
 .field-row {
-  position: absolute; left: 10px; bottom: 84px;
+  position: absolute; left: 10px; bottom: 64px;
   max-width: calc(100% - 20px);
-  display: inline-flex; gap: 12px;
-  background: #a8a8a8; border-radius: 79px; padding: 12px;
+  display: inline-flex; gap: 8px;
+  background: #a8a8a8; border-radius: 79px; padding: 8px;
 }
 .field-pill {
-  flex: 0 1 120px; min-width: 0;
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  background: #454545; border-radius: 49px; padding: 10px;
+  flex: 0 1 92px; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: #454545; border-radius: 49px; padding: 8px;
 }
-.axis-label { color: #a8a8a8; font-size: 18px; flex: none; }
+.axis-label { color: #a8a8a8; font-size: 12px; flex: none; }
 .field-input {
-  width: 64px; min-width: 0; flex: none;
+  width: 50px; min-width: 0; flex: none;
   background: none; border: none; outline: none;
-  font-family: inherit; font-size: 18px; text-align: left;
+  font-family: inherit; font-size: 12px; text-align: left;
 }
 .axis-x { color: #ff5959; }
 .axis-y { color: #2aff78; }
 .axis-z { color: #86a9ff; }
 
-/* Toggle (#) bottom-left */
-.round-btn {
+/* Bottom-left button group (# and anchor) */
+.bottom-left {
   position: absolute; left: 10px; bottom: 10px;
-  width: 66px; height: 66px; padding: 0;
+  display: flex; gap: 4px;
+}
+.round-btn {
+  width: 46px; height: 46px; padding: 0;
   border: none; border-radius: 79px; cursor: pointer;
-  background: #676767; color: #fff; font-size: 20px;
+  background: #676767; color: #fff; font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
 }
 .round-btn.active { background: #a8a8a8; color: #454545; }
 
@@ -81,12 +87,12 @@ body { font-family: "Barlow", system-ui, sans-serif; }
 .actions {
   position: absolute; right: 10px; bottom: 10px;
   display: flex; gap: 12px; align-items: center;
-  background: #676767; border-radius: 79px; padding: 12px;
+  background: #676767; border-radius: 79px; padding: 6px;
 }
 .btn {
-  width: 120px; min-width: 0; padding: 10px;
+  width: 60px; min-width: 0; padding: 10px;
   border: none; border-radius: 49px; cursor: pointer;
-  font-family: inherit; font-size: 18px; color: #fff; background: #454545;
+  font-family: inherit; font-size: 12px; color: #fff; background: #454545;
 }
 .apply { background: #cf77dd; }
 .btn:disabled { opacity: 0.5; cursor: default; }

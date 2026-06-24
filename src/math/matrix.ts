@@ -36,16 +36,24 @@ const mulAffine = (p: Affine, q: Affine): Affine => [
   ],
 ];
 
+// Compose the linear map m about an arbitrary pivot (px,py) in the node's local
+// coords, within the baseline frame, keeping the pivot point fixed.
+export const affineAroundPivot = (
+  m: Linear2x2,
+  baseline: Affine,
+  px: number,
+  py: number,
+): Affine => {
+  const toPivot: Affine = [[1, 0, -px], [0, 1, -py]];
+  const linear: Affine = [[m.a, m.c, 0], [m.b, m.d, 0]];
+  const fromPivot: Affine = [[1, 0, px], [0, 1, py]];
+  return mulAffine(baseline, mulAffine(fromPivot, mulAffine(linear, toPivot)));
+};
+
+// Rotate about the node's center (pivot = w/2, h/2).
 export const affineAroundCenter = (
   m: Linear2x2,
   baseline: Affine,
   width: number,
   height: number,
-): Affine => {
-  const cx = width / 2;
-  const cy = height / 2;
-  const toCenter: Affine = [[1, 0, -cx], [0, 1, -cy]];
-  const linear: Affine = [[m.a, m.c, 0], [m.b, m.d, 0]];
-  const fromCenter: Affine = [[1, 0, cx], [0, 1, cy]];
-  return mulAffine(baseline, mulAffine(fromCenter, mulAffine(linear, toCenter)));
-};
+): Affine => affineAroundPivot(m, baseline, width / 2, height / 2);
