@@ -70,6 +70,21 @@ body { font-family: "Barlow", system-ui, sans-serif; }
 .axis-y { color: #2aff78; }
 .axis-z { color: #86a9ff; }
 
+/* Anchor snap grid (shown in anchor-edit mode, above the bottom-left buttons) */
+.anchor-grid {
+  position: absolute; left: 10px; bottom: 64px;
+  display: grid; grid-template-columns: repeat(3, 18px); gap: 8px;
+  background: #a8a8a8; border-radius: 9px; padding: 8px;
+}
+.anchor-cell {
+  width: 18px; height: 18px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 2px; cursor: pointer;
+  color: #5a5a5a;
+}
+.anchor-cell svg { display: block; }
+.anchor-cell.active { background: #cf77dd; color: #fff; }
+
 /* Bottom-left button group (# and anchor) */
 .bottom-left {
   position: absolute; left: 10px; bottom: 10px;

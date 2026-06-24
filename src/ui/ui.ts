@@ -15,6 +15,7 @@ const toggle = $("toggle");
 const handle = $("resize-handle");
 const hint = $("axis-hint");
 const anchorBtn = $("anchor-btn");
+const anchorGrid = $("anchor-grid");
 const fieldX = $("field-x") as HTMLInputElement;
 const fieldY = $("field-y") as HTMLInputElement;
 const fieldZ = $("field-z") as HTMLInputElement;
@@ -52,6 +53,38 @@ const centerOffset = (ev: PointerEvent) => {
   return { dx: ev.clientX - rect.left - rect.width / 2, dy: ev.clientY - rect.top - rect.height / 2 };
 };
 
+// --- Anchor snap grid: 9 cells (corners / edges / center). ---
+const SNAP_ICONS: Record<string, string> = {
+  tl: '<path d="M13 5 H5 V13"/>', tr: '<path d="M5 5 H13 V13"/>',
+  bl: '<path d="M13 13 H5 V5"/>', br: '<path d="M5 13 H13 V5"/>',
+  v: '<path d="M9 4 V14"/>', h: '<path d="M4 9 H14"/>',
+  sq: '<rect x="5" y="5" width="8" height="8" rx="1"/>',
+};
+const SNAP_CELLS: { x: number; y: number; icon: string }[] = [
+  { x: 0, y: 0, icon: "tl" }, { x: 0.5, y: 0, icon: "v" }, { x: 1, y: 0, icon: "tr" },
+  { x: 0, y: 0.5, icon: "h" }, { x: 0.5, y: 0.5, icon: "sq" }, { x: 1, y: 0.5, icon: "h" },
+  { x: 0, y: 1, icon: "bl" }, { x: 0.5, y: 1, icon: "v" }, { x: 1, y: 1, icon: "br" },
+];
+const gridCells: HTMLButtonElement[] = SNAP_CELLS.map((cell) => {
+  const btn = document.createElement("button");
+  btn.className = "anchor-cell";
+  btn.innerHTML = `<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SNAP_ICONS[cell.icon]}</svg>`;
+  btn.addEventListener("click", () => {
+    state.anchor = { x: cell.x, y: cell.y };
+    render();
+    updateGridActive();
+  });
+  anchorGrid.appendChild(btn);
+  return btn;
+});
+const updateGridActive = () => {
+  const eps = 0.001;
+  SNAP_CELLS.forEach((cell, i) => {
+    const on = Math.abs(cell.x - state.anchor.x) < eps && Math.abs(cell.y - state.anchor.y) < eps;
+    gridCells[i].classList.toggle("active", on);
+  });
+};
+
 // Map a pointer position to a normalized anchor on the flat, centered shape.
 const setAnchorFromPointer = (ev: PointerEvent) => {
   if (!state.image || !state.imgW || !state.imgH) return;
@@ -64,6 +97,7 @@ const setAnchorFromPointer = (ev: PointerEvent) => {
     y: clamp(0.5 + dy / (state.imgH * scale)),
   };
   render();
+  updateGridActive();
 };
 
 // --- Cursor-following hint: axis letter on hover, degree readout on grab. ---
@@ -180,13 +214,15 @@ toggle.addEventListener("click", () => {
   toggle.classList.toggle("active", !hidden);
 });
 
-// --- Anchor button: toggle anchor-placement mode. ---
+// --- Anchor button: toggle anchor-placement mode (+ snap grid). ---
 anchorBtn.addEventListener("click", () => {
   state.editingAnchor = !state.editingAnchor;
   anchorBtn.classList.toggle("active", state.editingAnchor);
+  anchorGrid.classList.toggle("hidden", !state.editingAnchor);
   state.activeAxis = null;
   state.hoverAxis = null;
   hideHint();
+  updateGridActive();
   render();
 });
 
@@ -249,6 +285,7 @@ window.onmessage = (event: MessageEvent) => {
     img.onload = () => {
       state.image = img; state.imgW = msg.width; state.imgH = msg.height;
       state.anchor = msg.anchor; // restore this node's remembered anchor
+      updateGridActive();
       setQuat(msg.quat); // restore this node's remembered rotation (identity if none)
       setEnabled(true);
     };

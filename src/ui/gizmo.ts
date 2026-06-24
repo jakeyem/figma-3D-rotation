@@ -23,14 +23,21 @@ const fitScale = (W: number, H: number, imgW: number, imgH: number) =>
   Math.min((W * 0.7) / imgW, (H * 0.7) / imgH);
 
 const drawCrosshair = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
+  const r = 5, tick = 6;
+  const stroke = (color: string, width: number) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x - r - tick, y); ctx.lineTo(x - r, y);
+    ctx.moveTo(x + r, y); ctx.lineTo(x + r + tick, y);
+    ctx.moveTo(x, y - r - tick); ctx.lineTo(x, y - r);
+    ctx.moveTo(x, y + r); ctx.lineTo(x, y + r + tick);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  };
   ctx.save();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff";
-  ctx.beginPath();
-  ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y);
-  ctx.moveTo(x, y - 13); ctx.lineTo(x, y + 13);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(103,103,103,0.9)";
-  ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.lineCap = "round";
+  stroke("rgba(0,0,0,0.45)", 3); // dark halo for contrast on any background
+  stroke("#fff", 1.5);
   ctx.restore();
 };
 
