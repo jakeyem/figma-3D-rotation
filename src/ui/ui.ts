@@ -1,11 +1,10 @@
-import { applyDrag } from "./arcball";
-import { drawGizmo, type GizmoState, type Axis } from "./gizmo";
+import { drawGizmo, AXIS_COLORS, type GizmoState, type Axis } from "./gizmo";
 import { hitAxis } from "./handles";
 import { parseAngle, formatAngle } from "./fields";
 import { zoomBy } from "./zoom";
 import { mat3FromQuat } from "../math/matrix";
-import { identity, fromAxisAngle, fromEuler, toEuler, multiply, type Quat } from "../math/quaternion";
-import type { UIToMain, MainToUI } from "../shared/messages";
+import { fromEuler } from "../math/quaternion";
+import type { UIToMain, MainToUI, EulerDeg } from "../shared/messages";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $("canvas") as HTMLCanvasElement;
@@ -13,35 +12,51 @@ const status = $("status");
 const fields = $("fields");
 const toggle = $("toggle");
 const handle = $("resize-handle");
-const hint = $("axis-hint");
+const zoomPill = $("zoom");
+const axisPill = $("axis-pill");
+const axisPillLetter = $("axis-pill-letter");
+const axisPillDeg = $("axis-pill-deg");
+const anchorBtn = $("anchor-btn");
+const anchorGrid = $("anchor-grid");
 const fieldX = $("field-x") as HTMLInputElement;
 const fieldY = $("field-y") as HTMLInputElement;
 const fieldZ = $("field-z") as HTMLInputElement;
 
+// Per-axis rotation in DEGREES is the source of truth (one axis at a time).
+const euler: EulerDeg = { rx: 0, ry: 0, rz: 0 };
+
 const state: GizmoState = {
-  image: null, imgW: 0, imgH: 0, quat: identity(), zoom: 1,
+  image: null, imgW: 0, imgH: 0, quat: fromEuler(0, 0, 0), zoom: 1,
   activeAxis: null, hoverAxis: null,
+  anchor: { x: 0.5, y: 0.5 }, editingAnchor: false,
 };
 
 const post = (msg: UIToMain) => parent.postMessage({ pluginMessage: msg }, "*");
 
-const rad2deg = (r: number) => (r * 180) / Math.PI;
 const deg2rad = (d: number) => (d * Math.PI) / 180;
-const AXIS_SENS = deg2rad(0.6); // radians of rotation per pixel dragged
-
-const syncFieldsFromQuat = () => {
-  const e = toEuler(state.quat);
-  fieldX.value = formatAngle(Math.round(rad2deg(e.rx) * 10) / 10);
-  fieldY.value = formatAngle(Math.round(rad2deg(e.ry) * 10) / 10);
-  fieldZ.value = formatAngle(Math.round(rad2deg(e.rz) * 10) / 10);
-};
+const rad2deg = (r: number) => (r * 180) / Math.PI;
+const clampDeg = (v: number) => Math.max(-360, Math.min(360, v));
+const round1 = (v: number) => Math.round(v * 10) / 10;
+const AXIS_SENS = 0.6; // degrees of rotation per pixel dragged
 
 const render = () => drawGizmo(canvas, state);
 
-const setQuat = (q: Quat) => {
-  state.quat = q;
-  syncFieldsFromQuat();
+const syncFields = () => {
+  fieldX.value = formatAngle(round1(euler.rx));
+  fieldY.value = formatAngle(round1(euler.ry));
+  fieldZ.value = formatAngle(round1(euler.rz));
+};
+
+// Rebuild the render quaternion from the Euler source of truth.
+const applyRotation = () => {
+  state.quat = fromEuler(deg2rad(euler.rx), deg2rad(euler.ry), deg2rad(euler.rz));
+  syncFields();
   render();
+};
+
+const setEuler = (e: EulerDeg) => {
+  euler.rx = e.rx; euler.ry = e.ry; euler.rz = e.rz;
+  applyRotation();
 };
 
 // Pointer position relative to the gizmo (canvas) center, in CSS px.
@@ -50,67 +65,116 @@ const centerOffset = (ev: PointerEvent) => {
   return { dx: ev.clientX - rect.left - rect.width / 2, dy: ev.clientY - rect.top - rect.height / 2 };
 };
 
-// --- Cursor-following hint: axis letter on hover, degree readout on grab. ---
-const showHint = (ev: PointerEvent, text: string) => {
-  hint.textContent = text;
-  hint.style.left = `${ev.clientX}px`;
-  hint.style.top = `${ev.clientY}px`;
-  hint.classList.remove("hidden");
+// --- Anchor snap grid: 9 cells (corners / edges / center). ---
+const SNAP_ICONS: Record<string, string> = {
+  tl: '<path d="M13 5 H5 V13"/>', tr: '<path d="M5 5 H13 V13"/>',
+  bl: '<path d="M13 13 H5 V5"/>', br: '<path d="M5 13 H13 V5"/>',
+  v: '<path d="M9 4 V14"/>', h: '<path d="M4 9 H14"/>',
+  sq: '<rect x="5" y="5" width="8" height="8" rx="1"/>',
 };
-const hideHint = () => hint.classList.add("hidden");
-
-const axisAngleText = (axis: Axis): string => {
-  const e = toEuler(state.quat);
-  const deg = rad2deg(axis === "x" ? e.rx : axis === "y" ? e.ry : e.rz);
-  return `${(Math.round(deg * 10) / 10).toFixed(1)}°`;
+const SNAP_CELLS: { x: number; y: number; icon: string }[] = [
+  { x: 0, y: 0, icon: "tl" }, { x: 0.5, y: 0, icon: "v" }, { x: 1, y: 0, icon: "tr" },
+  { x: 0, y: 0.5, icon: "h" }, { x: 0.5, y: 0.5, icon: "sq" }, { x: 1, y: 0.5, icon: "h" },
+  { x: 0, y: 1, icon: "bl" }, { x: 0.5, y: 1, icon: "v" }, { x: 1, y: 1, icon: "br" },
+];
+const gridCells: HTMLButtonElement[] = SNAP_CELLS.map((cell) => {
+  const btn = document.createElement("button");
+  btn.className = "anchor-cell";
+  btn.innerHTML = `<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SNAP_ICONS[cell.icon]}</svg>`;
+  btn.addEventListener("click", () => {
+    state.anchor = { x: cell.x, y: cell.y };
+    render();
+    updateGridActive();
+  });
+  anchorGrid.appendChild(btn);
+  return btn;
+});
+const updateGridActive = () => {
+  const eps = 0.001;
+  SNAP_CELLS.forEach((cell, i) => {
+    const on = Math.abs(cell.x - state.anchor.x) < eps && Math.abs(cell.y - state.anchor.y) < eps;
+    gridCells[i].classList.toggle("active", on);
+  });
 };
 
-// --- Rotation interaction: per-axis grab, Z ring, or free arcball tumble. ---
-let dragging: "arc" | "axis" | null = null;
+// Map a pointer position to a normalized anchor on the flat, centered shape.
+const setAnchorFromPointer = (ev: PointerEvent) => {
+  if (!state.image || !state.imgW || !state.imgH) return;
+  const rect = canvas.getBoundingClientRect();
+  const scale = Math.min((rect.width * 0.7) / state.imgW, (rect.height * 0.7) / state.imgH) * state.zoom;
+  const { dx, dy } = centerOffset(ev);
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  state.anchor = {
+    x: clamp(0.5 + dx / (state.imgW * scale)),
+    y: clamp(0.5 + dy / (state.imgH * scale)),
+  };
+  render();
+  updateGridActive();
+};
+
+// --- Axis readout pill (top-right): axis letter + degree, colored per axis.
+// Shown while hovering or dragging an axis; the zoom pill hides while it's up. ---
+const axisAngleText = (axis: Axis): string =>
+  `${round1(axis === "x" ? euler.rx : axis === "y" ? euler.ry : euler.rz).toFixed(1)}°`;
+
+const showAxisPill = (axis: Axis) => {
+  axisPillLetter.textContent = axis.toUpperCase();
+  axisPillDeg.textContent = axisAngleText(axis);
+  axisPill.style.background = AXIS_COLORS[axis];
+  axisPill.classList.remove("hidden");
+  zoomPill.classList.add("hidden");
+};
+const hideAxisPill = () => {
+  axisPill.classList.add("hidden");
+  zoomPill.classList.remove("hidden");
+};
+
+// --- Rotation interaction: one axis at a time (per-axis handles + Z ring). ---
+let dragging: "axis" | "anchor" | null = null;
 let lastX = 0, lastY = 0, lastAngle = 0;
 
 canvas.addEventListener("pointerdown", (ev) => {
-  canvas.setPointerCapture(ev.pointerId);
+  if (state.editingAnchor) {
+    canvas.setPointerCapture(ev.pointerId);
+    dragging = "anchor";
+    setAnchorFromPointer(ev);
+    return;
+  }
   const { dx, dy } = centerOffset(ev);
   const axis = hitAxis(dx, dy, mat3FromQuat(state.quat), state.zoom);
-  if (axis) {
-    dragging = "axis";
-    state.activeAxis = axis;
-    state.hoverAxis = null;
-    lastX = ev.clientX; lastY = ev.clientY;
-    lastAngle = Math.atan2(dy, dx);
-    showHint(ev, axisAngleText(axis));
-    render();
-  } else {
-    dragging = "arc";
-    lastX = ev.clientX; lastY = ev.clientY;
-  }
+  if (!axis) return; // empty space does nothing (no free tumble)
+  canvas.setPointerCapture(ev.pointerId);
+  dragging = "axis";
+  state.activeAxis = axis;
+  state.hoverAxis = null;
+  lastX = ev.clientX; lastY = ev.clientY;
+  lastAngle = Math.atan2(dy, dx);
+  showAxisPill(axis);
+  render();
 });
 
 canvas.addEventListener("pointermove", (ev) => {
-  if (dragging === "arc") {
-    const ddx = ev.clientX - lastX, ddy = ev.clientY - lastY;
-    lastX = ev.clientX; lastY = ev.clientY;
-    setQuat(applyDrag(state.quat, ddx, ddy));
+  if (dragging === "anchor") {
+    setAnchorFromPointer(ev);
     return;
   }
+  if (state.editingAnchor) return; // no hover/rotation while placing the anchor
   if (dragging === "axis") {
     const axis = state.activeAxis as Axis;
     if (axis === "z") {
       const { dx, dy } = centerOffset(ev);
       const ang = Math.atan2(dy, dx);
-      state.quat = multiply(fromAxisAngle([0, 0, 1], ang - lastAngle), state.quat);
+      euler.rz = clampDeg(euler.rz + rad2deg(ang - lastAngle));
       lastAngle = ang;
     } else {
       const ddx = ev.clientX - lastX, ddy = ev.clientY - lastY;
       lastX = ev.clientX; lastY = ev.clientY;
       const delta = (axis === "y" ? ddx : ddy) * AXIS_SENS;
-      const unit: [number, number, number] = axis === "x" ? [1, 0, 0] : [0, 1, 0];
-      state.quat = multiply(fromAxisAngle(unit, delta), state.quat);
+      if (axis === "x") euler.rx = clampDeg(euler.rx + delta);
+      else euler.ry = clampDeg(euler.ry + delta);
     }
-    syncFieldsFromQuat();
-    showHint(ev, axisAngleText(axis));
-    render();
+    applyRotation();
+    showAxisPill(axis);
     return;
   }
   // Not dragging: hover detection for the axis callout.
@@ -120,14 +184,14 @@ canvas.addEventListener("pointermove", (ev) => {
     state.hoverAxis = axis;
     render();
   }
-  if (axis) showHint(ev, axis.toUpperCase());
-  else hideHint();
+  if (axis) showAxisPill(axis);
+  else hideAxisPill();
 });
 
 const endDrag = () => {
   dragging = null;
   state.activeAxis = null;
-  hideHint();
+  hideAxisPill();
   render();
 };
 canvas.addEventListener("pointerup", endDrag);
@@ -135,7 +199,7 @@ canvas.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("pointerleave", () => {
   if (dragging) return;
   state.hoverAxis = null;
-  hideHint();
+  hideAxisPill();
   render();
 });
 
@@ -154,13 +218,25 @@ toggle.addEventListener("click", () => {
   toggle.classList.toggle("active", !hidden);
 });
 
-// --- Fields: rebuild quat from the three Euler values on commit. ---
+// --- Anchor button: toggle anchor-placement mode (+ snap grid). ---
+anchorBtn.addEventListener("click", () => {
+  state.editingAnchor = !state.editingAnchor;
+  anchorBtn.classList.toggle("active", state.editingAnchor);
+  anchorGrid.classList.toggle("hidden", !state.editingAnchor);
+  state.activeAxis = null;
+  state.hoverAxis = null;
+  hideAxisPill();
+  updateGridActive();
+  render();
+});
+
+// --- Fields: set each Euler axis directly on commit. ---
 const commitFields = () => {
   const x = parseAngle(fieldX.value);
   const y = parseAngle(fieldY.value);
   const z = parseAngle(fieldZ.value);
-  if (x === null || y === null || z === null) { syncFieldsFromQuat(); return; }
-  setQuat(fromEuler(deg2rad(x), deg2rad(y), deg2rad(z)));
+  if (x === null || y === null || z === null) { syncFields(); return; }
+  setEuler({ rx: x, ry: y, rz: z });
 };
 for (const f of [fieldX, fieldY, fieldZ]) {
   f.addEventListener("change", commitFields);
@@ -168,9 +244,9 @@ for (const f of [fieldX, fieldY, fieldZ]) {
 }
 
 // --- Buttons ---
-$("apply").addEventListener("click", () => post({ type: "APPLY", quat: state.quat }));
+$("apply").addEventListener("click", () => post({ type: "APPLY", euler: { ...euler }, anchor: state.anchor }));
 $("reset").addEventListener("click", () => {
-  setQuat(identity());
+  setEuler({ rx: 0, ry: 0, rz: 0 });
   post({ type: "RESET" });
 });
 
@@ -212,7 +288,9 @@ window.onmessage = (event: MessageEvent) => {
     const img = new Image();
     img.onload = () => {
       state.image = img; state.imgW = msg.width; state.imgH = msg.height;
-      setQuat(msg.quat); // restore this node's remembered rotation (identity if none)
+      state.anchor = msg.anchor; // restore this node's remembered anchor
+      updateGridActive();
+      setEuler(msg.euler); // restore this node's remembered rotation (zeros if none)
       setEnabled(true);
     };
     img.src = URL.createObjectURL(blob);
@@ -222,5 +300,5 @@ window.onmessage = (event: MessageEvent) => {
 };
 
 post({ type: "REQUEST_SELECTION" });
-syncFieldsFromQuat();
+syncFields();
 render();

@@ -1,22 +1,39 @@
-import type { UIToMain, MainToUI } from "./shared/messages";
-import { mat3FromQuat, linear2x2, affineAroundCenter, type Affine } from "./math/matrix";
-import { identity, type Quat } from "./math/quaternion";
+import type { UIToMain, MainToUI, Anchor, EulerDeg } from "./shared/messages";
+import { mat3FromQuat, linear2x2, affineAroundPivot, type Affine } from "./math/matrix";
+import { fromEuler } from "./math/quaternion";
 
 const ROTATION_KEY = "rotation";
+const ANCHOR_KEY = "anchor";
+const deg2rad = (d: number) => (d * Math.PI) / 180;
 
-// Read the rotation this plugin last applied to a node (identity if none/invalid).
-const readRotation = (node: SceneNode): Quat => {
+// Read the per-axis rotation this plugin last applied (zeros if none/invalid).
+const readEuler = (node: SceneNode): EulerDeg => {
   const raw = node.getPluginData(ROTATION_KEY);
-  if (!raw) return identity();
-  try {
-    const p = JSON.parse(raw);
-    if (Array.isArray(p) && p.length === 4 && p.every((n) => typeof n === "number")) {
-      return p as Quat;
+  if (raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (p && ["rx", "ry", "rz"].every((k) => typeof p[k] === "number")) {
+        return { rx: p.rx, ry: p.ry, rz: p.rz };
+      }
+    } catch {
+      // fall through
     }
-  } catch {
-    // fall through
   }
-  return identity();
+  return { rx: 0, ry: 0, rz: 0 };
+};
+
+// Read the remembered anchor (defaults to the exact center).
+const readAnchor = (node: SceneNode): Anchor => {
+  const raw = node.getPluginData(ANCHOR_KEY);
+  if (raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (p && typeof p.x === "number" && typeof p.y === "number") return { x: p.x, y: p.y };
+    } catch {
+      // fall through
+    }
+  }
+  return { x: 0.5, y: 0.5 };
 };
 
 const SUPPORTED = new Set([
@@ -53,7 +70,14 @@ const sendSelection = async () => {
     node.setPluginData("baseline", JSON.stringify(baseline));
   }
   const bytes = await node.exportAsync({ format: "PNG", constraint: { type: "SCALE", value: 2 } });
-  post({ type: "SELECTION", width: node.width, height: node.height, imageBytes: bytes, quat: readRotation(node) });
+  post({
+    type: "SELECTION",
+    width: node.width,
+    height: node.height,
+    imageBytes: bytes,
+    euler: readEuler(node),
+    anchor: readAnchor(node),
+  });
 };
 
 figma.ui.onmessage = async (msg: UIToMain) => {
@@ -65,16 +89,21 @@ figma.ui.onmessage = async (msg: UIToMain) => {
       post({ type: "ERROR", message: "Select a single shape or text layer." });
       return;
     }
-    const m = linear2x2(mat3FromQuat(msg.quat));
-    const next = affineAroundCenter(m, baseline.transform, baseline.width, baseline.height);
+    const q = fromEuler(deg2rad(msg.euler.rx), deg2rad(msg.euler.ry), deg2rad(msg.euler.rz));
+    const m = linear2x2(mat3FromQuat(q));
+    const pivotX = msg.anchor.x * baseline.width;
+    const pivotY = msg.anchor.y * baseline.height;
+    const next = affineAroundPivot(m, baseline.transform, pivotX, pivotY);
     node.relativeTransform = next as unknown as Transform;
-    node.setPluginData(ROTATION_KEY, JSON.stringify(msg.quat)); // remember it
+    node.setPluginData(ROTATION_KEY, JSON.stringify(msg.euler)); // remember rotation
+    node.setPluginData(ANCHOR_KEY, JSON.stringify(msg.anchor)); // remember anchor
     post({ type: "APPLIED" });
   } else if (msg.type === "RESET") {
+    // Reset clears rotation only; the custom anchor is preserved.
     const node = getSingleSupported();
     if (node && baseline) {
       node.relativeTransform = baseline.transform as unknown as Transform;
-      node.setPluginData(ROTATION_KEY, JSON.stringify(identity()));
+      node.setPluginData(ROTATION_KEY, JSON.stringify({ rx: 0, ry: 0, rz: 0 }));
     }
     post({ type: "APPLIED" });
   } else if (msg.type === "RESIZE") {

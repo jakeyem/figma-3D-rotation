@@ -12,16 +12,21 @@ edit the layer after rotating.
 - Figma → Plugins → Development → Import plugin from manifest → pick `manifest.json`
 
 ## Usage
-Select one shape/text layer, open the plugin, then either:
-- **Tumble** the shape in the preview (drag the empty body for free X/Y), or
-- **Grab an axis** to rotate just that one: the active axis lights up, the other two
-  dim, and a degree readout follows the cursor. Hovering an axis calls out X/Y/Z.
-  (Red = X, green = Y, blue = Z; drag the blue ring for Z.)
+Select one shape/text layer, open the plugin, then:
+- **Grab an axis** to rotate it — one axis at a time. The active axis lights up, the
+  other two dim, and an axis-colored pill in the top-right shows the axis letter and
+  its angle. Hovering an axis shows the same pill. (Red = X, green = Y, blue = Z; drag
+  the blue ring for Z.) Each X/Y/Z angle is independent (no free tumble).
 - **Type** precise X/Y/Z angles (−360…360°): click the **#** button (bottom-left) to reveal the fields.
 
 Other controls:
 - **Zoom** the preview with the **+ / −** buttons (top-right) or the mouse wheel / trackpad pinch.
 - **Resize** the window by dragging the grip in the bottom-right corner.
+- **Anchor point** — click the crosshair button (bottom-left, next to **#**) to enter
+  anchor-placement mode: the shape shows flat with a draggable crosshair. Drag it
+  anywhere to set the pivot freely, or use the **3×3 snap grid** (bottom-left) to
+  snap the anchor to a corner, edge, or center. Defaults to the exact center;
+  remembered per layer. (Reset clears rotation but keeps the custom anchor.)
 
 Click **Apply** to commit the rotation to the canvas. **Reset** restores the
 original orientation.
